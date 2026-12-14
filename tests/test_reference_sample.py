@@ -107,17 +107,20 @@ def test_blind_frame_and_labels(sample_inputs, tmp_path):
             crs=layer.crs,
             schema=layer.schema,
         ) as labels:
-            for record in records:
+            for index, record in enumerate(records):
                 props = dict(record.properties)
                 props.update(
                     label=1,
                     reference_source="synthetic",
-                    reference_date=props["date"],
+                    reference_date="2026-08-01/2026-08-05"
+                    if index == 0
+                    else props["date"],
                     status="accepted",
                 )
                 labels.write({"geometry": record.geometry, "properties": props})
     pts = read_points(reference)
     assert len(pts) == len(records)
+    assert sum(pt.reference_date == "2026-08-01/2026-08-05" for pt in pts) == 1
     assert all(pt.lighting == "unknown" for pt in pts)
     with rasterio.open(Path(scenes[0]).parent / "red.tif") as grid:
         assert len(locate(pts, grid)) == len(pts)

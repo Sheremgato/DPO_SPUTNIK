@@ -52,10 +52,23 @@ def _text(props, field: str) -> str:
     return value
 
 
-def _date(props, field: str) -> str:
+def _iso_day(value: str, field: str) -> str:
+    try:
+        if date.fromisoformat(value).isoformat() == value:
+            return value
+    except ValueError:
+        pass
+    raise ValueError(f"{field}: expected YYYY-MM-DD")
+
+
+def _reference_date(props) -> str:
+    field = "reference_date"
     value = _text(props, field)
-    if date.fromisoformat(value).isoformat() != value:
-        raise ValueError(f"{field}: expected YYYY-MM-DD")
+    if "/" not in value:
+        return _iso_day(value, field)
+    start, _, end = value.partition("/")
+    if _iso_day(start, field) > _iso_day(end, field):
+        raise ValueError("reference_date: acquisition range is reversed")
     return value
 
 
@@ -90,8 +103,8 @@ def read_points(path: Path) -> list[ReferencePoint]:
                 raise ValueError("point_id: expected a non-empty identifier")
             point_id = str(key)
             park_id = _text(props, "park_id")
-            day = _date(props, "date")
-            source_date = _date(props, "reference_date")
+            day = _iso_day(_text(props, "date"), "date")
+            source_date = _reference_date(props)
             label = props["label"]
             if type(label) is not int or label not in (0, 1):
                 raise ValueError(
