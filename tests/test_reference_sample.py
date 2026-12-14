@@ -12,7 +12,7 @@ from dpo_sputnik.reference_points import block_key, locate, read_points
 from dpo_sputnik.reference_sample import draw_sample
 
 
-@pytest.fixture(params=["EPSG:32637", "EPSG:32618"])
+@pytest.fixture(params=["EPSG:32618", "EPSG:32619"])
 def sample_inputs(tmp_path, request):
     crs = request.param
     parks = tmp_path / "parks.gpkg"
@@ -41,7 +41,7 @@ def sample_inputs(tmp_path, request):
                 }
             )
     manifests = []
-    for day, quality in (("2026-08-03", 1), ("2026-10-04", 0)):
+    for day, quality in (("2022-03-18", 1), ("2022-07-19", 0)):
         folder = tmp_path / day
         folder.mkdir()
         for name, value in (("red", 1), ("valid", quality)):
@@ -97,7 +97,7 @@ def test_blind_frame_and_labels(sample_inputs, tmp_path):
             key = block_key(*record.geometry.coordinates)
             assert assigned.setdefault(key, props["split"]) == props["split"]
             assert props["label"] is None and props["status"] == "pending"
-            assert props["scl_valid"] == int(props["date"] == "2026-08-03")
+            assert props["scl_valid"] == int(props["date"] == "2022-03-18")
         reference = tmp_path / "reference.gpkg"
         with fiona.open(
             reference,
@@ -112,7 +112,7 @@ def test_blind_frame_and_labels(sample_inputs, tmp_path):
                 props.update(
                     label=1,
                     reference_source="synthetic",
-                    reference_date="2026-08-01/2026-08-05"
+                    reference_date="2022-03-16/2022-03-30"
                     if index == 0
                     else props["date"],
                     status="accepted",
@@ -120,7 +120,7 @@ def test_blind_frame_and_labels(sample_inputs, tmp_path):
                 labels.write({"geometry": record.geometry, "properties": props})
     pts = read_points(reference)
     assert len(pts) == len(records)
-    assert sum(pt.reference_date == "2026-08-01/2026-08-05" for pt in pts) == 1
+    assert sum(pt.reference_date == "2022-03-16/2022-03-30" for pt in pts) == 1
     assert all(pt.lighting == "unknown" for pt in pts)
     with rasterio.open(Path(scenes[0]).parent / "red.tif") as grid:
         assert len(locate(pts, grid)) == len(pts)
@@ -132,11 +132,11 @@ def test_rejects_spatial_leakage_across_dates(tmp_path):
     props = {
         "point_id": "a",
         "park_id": "park",
-        "date": "2026-08-03",
+        "date": "2022-03-18",
         "label": 1,
         "split": "calibration",
         "reference_source": "synthetic",
-        "reference_date": "2026-08-03",
+        "reference_date": "2022-03-18",
     }
     path = tmp_path / "reference.gpkg"
     with fiona.open(
@@ -144,7 +144,7 @@ def test_rejects_spatial_leakage_across_dates(tmp_path):
         "w",
         driver="GPKG",
         layer="reference",
-        crs="EPSG:32637",
+        crs="EPSG:32618",
         schema={
             "geometry": "Point",
             "properties": {name: "int" if name == "label" else "str" for name in props},
@@ -158,9 +158,9 @@ def test_rejects_spatial_leakage_across_dates(tmp_path):
         )
         props.update(
             point_id="b",
-            date="2026-10-04",
+            date="2022-07-19",
             split="evaluation",
-            reference_date="2026-10-04",
+            reference_date="2022-07-19",
         )
         dst.write(
             {

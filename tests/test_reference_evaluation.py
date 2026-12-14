@@ -10,7 +10,7 @@ from rasterio.transform import from_origin, xy
 
 from dpo_sputnik import reference_evaluation as evaluation
 
-DAYS = ("2026-08-17", "2026-10-01")
+DAYS = ("2022-03-18", "2022-07-19")
 GRID = from_origin(560000, 5200100, 10, 10)
 
 
@@ -44,7 +44,7 @@ def inputs(tmp_path):
         "w",
         driver="GPKG",
         layer="reference",
-        crs="EPSG:32637",
+        crs="EPSG:32618",
         schema=schema,
     ) as layer:
         for day in DAYS:
@@ -81,7 +81,7 @@ def inputs(tmp_path):
             count=1,
             dtype="uint8",
             nodata=255,
-            crs="EPSG:32637",
+            crs="EPSG:32618",
             transform=GRID,
         ) as dataset:
             values = np.zeros(dataset.shape, dtype=np.uint8)
@@ -114,17 +114,17 @@ def test_evaluation_matches_confusion_counts_and_error_locations(inputs, tmp_pat
     evaluation.main(cli_args(reference, masks, output))
     report = json.loads((output / "evaluation.json").read_text())
     assert report["ndvi_threshold"] == 0.5
-    summer, autumn = (report["by_date"][day] for day in DAYS)
-    assert (summer["n_reference"], summer["n"], summer["excluded_nodata"]) == (5, 4, 1)
-    assert [summer[k] for k in ("tp", "tn", "fp", "fn")] == [1, 1, 1, 1]
-    assert summer["precision"] == summer["recall"] == 0.5
-    assert summer["iou"] == pytest.approx(1 / 3)
-    assert autumn["precision"] is None
-    assert autumn["recall"] == autumn["iou"] == 0
-    assert summer["limitations"] == ["fewer_than_10_scored"]
-    shadow = summer["by_lighting"]["shadow"]
+    spring, summer = (report["by_date"][day] for day in DAYS)
+    assert (spring["n_reference"], spring["n"], spring["excluded_nodata"]) == (5, 4, 1)
+    assert [spring[k] for k in ("tp", "tn", "fp", "fn")] == [1, 1, 1, 1]
+    assert spring["precision"] == spring["recall"] == 0.5
+    assert spring["iou"] == pytest.approx(1 / 3)
+    assert summer["precision"] is None
+    assert summer["recall"] == summer["iou"] == 0
+    assert spring["limitations"] == ["fewer_than_10_scored"]
+    shadow = spring["by_lighting"]["shadow"]
     assert (shadow["n"], shadow["fp"], shadow["fn"]) == (2, 1, 1)
-    unknown = summer["by_lighting"]["unknown"]
+    unknown = spring["by_lighting"]["unknown"]
     assert (unknown["n"], unknown["excluded_nodata"]) == (0, 1)
     assert unknown["iou"] is unknown["precision"] is unknown["recall"] is None
     with fiona.open(output / report["error_map"]) as errors:

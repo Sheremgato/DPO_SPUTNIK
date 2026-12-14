@@ -12,7 +12,7 @@ from dpo_sputnik.reference_calibration import calibrate, main
 
 @pytest.fixture
 def calibration_inputs(tmp_path):
-    dates = ("2026-08-03", "2026-10-04")
+    dates = ("2022-03-18", "2022-07-19")
     transform = from_origin(557000, 5234000, 10, 10)
     manifests = []
     for day in dates:
@@ -36,7 +36,7 @@ def calibration_inputs(tmp_path):
                 width=22,
                 height=1,
                 count=1,
-                crs="EPSG:32637",
+                crs="EPSG:32618",
                 transform=transform,
                 nodata=255 if name == "valid" else -999,
             ) as band:
@@ -72,7 +72,7 @@ def calibration_inputs(tmp_path):
             "w",
             driver="GPKG",
             layer="reference",
-            crs="EPSG:32637",
+            crs="EPSG:32618",
             schema={"geometry": "Point", "properties": fields},
         ) as layer:
             for day in dates:
@@ -125,8 +125,8 @@ def test_selects_pooled_iou_excludes_invalid_and_holdout(calibration_inputs, tmp
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["selected_threshold"] == 0.1
     assert report["by_date"] == {
-        "2026-08-03": {"n_calibration": 9, "n_usable": 6, "n_nodata": 3},
-        "2026-10-04": {"n_calibration": 2, "n_usable": 2, "n_nodata": 0},
+        "2022-03-18": {"n_calibration": 9, "n_usable": 6, "n_nodata": 3},
+        "2022-07-19": {"n_calibration": 2, "n_usable": 2, "n_nodata": 0},
     }
     # A macro-average over the two dates would pick 0.5 instead.
     assert report["candidates"] == [
@@ -142,7 +142,7 @@ def test_selects_pooled_iou_excludes_invalid_and_holdout(calibration_inputs, tmp
         == hashlib.sha256(reference.read_bytes()).hexdigest()
     )
     summer_red = manifests[0].parent / "red.tif"
-    assert report["inputs"]["scenes"]["2026-08-03"]["band_sha256"]["red"][
+    assert report["inputs"]["scenes"]["2022-03-18"]["band_sha256"]["red"][
         "red.tif"
     ] == (hashlib.sha256(summer_red.read_bytes()).hexdigest())
 

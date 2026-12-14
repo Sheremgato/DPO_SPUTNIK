@@ -16,9 +16,12 @@ from rasterio.features import geometry_mask, geometry_window
 from dpo_sputnik.reference_points import BLOCK_METRES, block_key, grid_key, utm_epsg
 from dpo_sputnik.scene import Scene
 
+# The shipped NYC reference used this seed. Preserve point IDs and block assignments.
+_SAMPLING_SEED = "rostov-v1"
+
 
 def _rank(*parts):
-    return sha256("|".join(map(str, ("rostov-v1", *parts))).encode("utf-8")).digest()
+    return sha256("|".join(map(str, (_SAMPLING_SEED, *parts))).encode("utf-8")).digest()
 
 
 def _draw(geometry, grid, counts):
