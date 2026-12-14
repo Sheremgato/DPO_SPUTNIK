@@ -13,7 +13,7 @@ import rasterio
 from rasterio.errors import WindowError
 from rasterio.features import geometry_mask, geometry_window
 
-from dpo_sputnik.reference_points import BLOCK_METRES, block_key, grid_key
+from dpo_sputnik.reference_points import BLOCK_METRES, block_key, grid_key, utm_epsg
 from dpo_sputnik.scene import Scene
 
 
@@ -79,7 +79,7 @@ def draw_sample(parks: Path, manifests, output: Path, calibration=12, evaluation
     if min(calibration, evaluation) < 1:
         raise ValueError("Sample sizes must be positive")
     if len(manifests) != 2:
-        raise ValueError("Supply the summer and autumn scene manifests")
+        raise ValueError("Supply the two scene manifests in date order")
     if output.exists():
         raise FileExistsError(output)
     scenes = [Scene.from_manifest(path) for path in manifests]
@@ -113,8 +113,8 @@ def draw_sample(parks: Path, manifests, output: Path, calibration=12, evaluation
                 "Scenes and validity rasters must share a single-band 10 m grid"
             )
         zones = stack.enter_context(fiona.open(parks, layer="parks"))
-        if zones.driver != "GPKG" or not zones.crs or zones.crs.to_epsg() != 32637:
-            raise ValueError("Expected parks GeoPackage in EPSG:32637")
+        if zones.driver != "GPKG" or utm_epsg(zones.crs) != utm_epsg(bands[0].crs):
+            raise ValueError("Expected parks GeoPackage in the CRS of the scene grid")
         if "park_id" not in zones.schema["properties"]:
             raise ValueError("Missing park_id")
         if len(zones) != 4:

@@ -106,7 +106,7 @@ def _errors_geojson(mistakes):
     features = []
     if mistakes:
         lon, lat = transform(
-            "EPSG:32637",
+            f"EPSG:{mistakes[0][0].epsg}",
             "EPSG:4326",
             [point.x for point, _, _ in mistakes],
             [point.y for point, _, _ in mistakes],

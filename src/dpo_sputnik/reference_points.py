@@ -31,6 +31,14 @@ class ReferencePoint:
     lighting: str
     x: float
     y: float
+    epsg: int
+
+
+def utm_epsg(crs) -> int | None:
+    code = crs.to_epsg() if crs else None
+    if code is not None and (32601 <= code <= 32660 or 32701 <= code <= 32760):
+        return code
+    return None
 
 
 def block_key(x: float, y: float) -> tuple[int, int]:
@@ -59,8 +67,9 @@ def read_points(path: Path) -> list[ReferencePoint]:
     splits = {}
     locations = {}
     with fiona.open(path, layer="reference") as layer:
-        if layer.driver != "GPKG" or not layer.crs or layer.crs.to_epsg() != 32637:
-            raise ValueError(f"{path}: expected GeoPackage in EPSG:32637")
+        epsg = utm_epsg(layer.crs)
+        if layer.driver != "GPKG" or epsg is None:
+            raise ValueError(f"{path}: expected GeoPackage in WGS 84 / UTM")
         if layer.schema["geometry"] != "Point":
             raise ValueError(f"{path}: expected a Point layer")
         missing = REQUIRED_FIELDS.difference(layer.schema["properties"])
@@ -116,6 +125,7 @@ def read_points(path: Path) -> list[ReferencePoint]:
                     lighting,
                     x,
                     y,
+                    epsg,
                 )
             )
     if not points:
@@ -125,21 +135,29 @@ def read_points(path: Path) -> list[ReferencePoint]:
 
 def grid_key(dataset):
     transform = dataset.transform
-    if (
-        not dataset.crs
-        or dataset.crs.to_epsg() != 32637
-        or (transform.a, transform.b, transform.d, transform.e) != (10, 0, 0, -10)
+    epsg = utm_epsg(dataset.crs)
+    if epsg is None or (transform.a, transform.b, transform.d, transform.e) != (
+        10,
+        0,
+        0,
+        -10,
     ):
-        raise ValueError(f"{dataset.name}: expected a north-up 10 m grid in EPSG:32637")
-    return dataset.shape, transform
+        raise ValueError(
+            f"{dataset.name}: expected a north-up 10 m grid in WGS 84 / UTM"
+        )
+    return dataset.shape, transform, epsg
 
 
 def locate(points, dataset) -> list[tuple[int, int]]:
     """Reject off-grid geometries instead of silently snapping to another cell."""
-    grid_key(dataset)
+    _, _, epsg = grid_key(dataset)
     cells = []
     seen = set()
     for point in points:
+        if point.epsg != epsg:
+            raise ValueError(
+                f"{point.point_id}: reference CRS differs from {dataset.name}"
+            )
         row, col = dataset.index(point.x, point.y)
         if not (0 <= row < dataset.height and 0 <= col < dataset.width):
             raise ValueError(f"{point.point_id}: outside {dataset.name}")

@@ -12,9 +12,9 @@ from dpo_sputnik.reference_points import block_key, locate, read_points
 from dpo_sputnik.reference_sample import draw_sample
 
 
-@pytest.fixture
-def sample_inputs(tmp_path):
-    crs = "EPSG:32637"
+@pytest.fixture(params=["EPSG:32637", "EPSG:32618"])
+def sample_inputs(tmp_path, request):
+    crs = request.param
     parks = tmp_path / "parks.gpkg"
     left, top = 558000, 5234000
     with fiona.open(
